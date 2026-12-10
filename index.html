@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CekToken — Cek Keamanan Token Solana Sebelum Swap</title>
+<meta name="description" content="Tempel alamat token Solana, dapatkan penilaian risiko berbahasa sederhana sebelum kamu swap. Data onchain CoinGecko + DexScreener.">
+<style>
+  :root{--bg:#0b0f14;--card:#131a22;--card2:#1a232f;--text:#e8eef4;--muted:#93a4b5;--accent:#14f195;--accent2:#9945ff;--warn:#ffb020;--bad:#ff5470;--ok:#14f195;--border:#243040}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  .wrap{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .logo{font-size:26px;font-weight:800}.logo span{color:var(--accent)}
+  .tag{color:var(--muted);font-size:14px;margin-top:4px}
+  .langbtn{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 14px;cursor:pointer}
+  .hero{background:linear-gradient(135deg,#12251c,#1b1230);border:1px solid var(--border);border-radius:20px;padding:24px;margin-top:20px}
+  .hero h1{margin:0 0 8px;font-size:24px;line-height:1.25}
+  .hero p{margin:0;color:var(--muted)}
+  .form{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+  input.addr{flex:1;min-width:260px;background:var(--card);border:1px solid var(--border);border-radius:12px;color:var(--text);padding:14px;font-size:15px}
+  button.go{background:var(--accent);color:#04150c;border:0;border-radius:12px;padding:14px 22px;font-weight:800;font-size:15px;cursor:pointer}
+  button.go:disabled{opacity:.5;cursor:wait}
+  .examples{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:13px}
+  .chip{background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:6px 12px;cursor:pointer;font-size:13px}
+  details{margin-top:14px;color:var(--muted);font-size:13px}
+  details input{width:100%;background:var(--card);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:10px;margin-top:8px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:22px;margin-top:20px}
+  .hidden{display:none}
+  .tokenhead{display:flex;gap:14px;align-items:center}
+  .tokenhead img{width:52px;height:52px;border-radius:50%;background:var(--card2)}
+  .tokenhead h2{margin:0;font-size:22px}.tokenhead .sym{color:var(--muted)}
+  .addrline{color:var(--muted);font-size:12px;word-break:break-all;margin-top:4px}
+  .verdict{border-radius:16px;padding:18px;margin-top:18px;font-size:17px;line-height:1.5}
+  .verdict.ok{background:#0d2b1e;border:1px solid #14532d}
+  .verdict.warn{background:#2e2408;border:1px solid #713f12}
+  .verdict.bad{background:#2e0d16;border:1px solid #7f1d2d}
+  .scorebar{height:12px;background:var(--card2);border-radius:999px;margin-top:14px;overflow:hidden}
+  .scorefill{height:100%;border-radius:999px;transition:width .6s}
+  .scorelabel{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:6px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:18px}
+  .metric{background:var(--card2);border-radius:14px;padding:14px}
+  .metric .k{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .metric .v{font-size:19px;font-weight:700;margin-top:6px}
+  .metric .n{color:var(--muted);font-size:12px;margin-top:4px;line-height:1.45}
+  .reasons{margin-top:18px}
+  .reasons li{margin:8px 0;line-height:1.5}
+  .links{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .links a{background:var(--card2);border:1px solid var(--border);color:var(--text);text-decoration:none;border-radius:999px;padding:9px 16px;font-size:14px}
+  .links a.primary{background:var(--accent2);border-color:var(--accent2);color:#fff;font-weight:700}
+  .src{color:var(--muted);font-size:12px;margin-top:16px;line-height:1.6}
+  .err{background:#2e0d16;border:1px solid #7f1d2d;border-radius:14px;padding:16px;margin-top:20px}
+  footer{color:var(--muted);font-size:12px;margin-top:28px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="logo">Cek<span>Token</span></div>
+      <div class="tag" id="tagline">Cek keamanan token Solana sebelum swap — bahasa sederhana, data onchain nyata.</div>
+    </div>
+    <button class="langbtn" id="langBtn">EN</button>
+  </header>
+
+  <section class="hero">
+    <h1 id="heroTitle">Mau beli token Solana? Cek dulu 10 detik.</h1>
+    <p id="heroSub">Tempel alamat tokennya. Kami periksa likuiditas, umur pool, tekanan jual, dan rasio valuasi — lalu jelaskan risikonya dengan bahasa manusia.</p>
+    <div class="form">
+      <input class="addr" id="addrInput" placeholder="Alamat token Solana (contoh: DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263)" autocomplete="off" spellcheck="false">
+      <button class="go" id="goBtn">Cek Token</button>
+    </div>
+    <div class="examples">
+      <span id="tryLabel">Coba:</span>
+      <button class="chip" data-addr="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">BONK</button>
+      <button class="chip" data-addr="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC</button>
+      <button class="chip" data-addr="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN">JUP</button>
+      <button class="chip" data-addr="So11111111111111111111111111111111111111112">wSOL</button>
+    </div>
+    <details>
+      <summary id="keySummary">Punya CoinGecko API key? (opsional — data jadi lebih kaya)</summary>
+      <input id="cgKey" placeholder="CoinGecko API key (Demo/Analyst) — hanya dipakai di browser kamu, tidak dikirim ke server kami">
+      <div id="keyNote" style="margin-top:6px">Tanpa key, CekToken memakai data publik DexScreener. Dengan key CoinGecko, data onchain CoinGecko (token info, holders, pools) menjadi sumber utama.</div>
+    </details>
+  </section>
+
+  <div id="errorBox" class="err hidden"></div>
+
+  <section id="result" class="card hidden">
+    <div class="tokenhead">
+      <img id="tokImg" alt="">
+      <div>
+        <h2><span id="tokName">—</span> <span class="sym" id="tokSym"></span></h2>
+        <div class="addrline" id="tokAddr"></div>
+      </div>
+    </div>
+    <div id="verdict" class="verdict ok"></div>
+    <div class="scorebar"><div id="scoreFill" class="scorefill"></div></div>
+    <div class="scorelabel"><span id="scoreLeft">Skor keamanan</span><span id="scoreVal"></span></div>
+    <div class="grid" id="metrics"></div>
+    <div class="reasons">
+      <h3 id="reasonsTitle">Kenapa skornya begitu?</h3>
+      <ul id="reasons"></ul>
+    </div>
+    <div class="links" id="links"></div>
+    <div class="src" id="srcLine"></div>
+  </section>
+
+  <footer id="disclaimer">
+    CekToken adalah alat bantu riset, bukan nasihat keuangan. Skor dihitung dari aturan terbuka di kode sumber (likuiditas, umur pool, volume, tekanan jual, rasio FDV/likuiditas). Selalu verifikasi sendiri sebelum transaksi. Data: CoinGecko Onchain API &amp; DexScreener. Dibangun untuk Long Tail Hackathon (CoinGecko × Superteam) di Solana.
+  </footer>
+</div>
+
+<script>
+const I18N = {
+  id: {
+    tagline:"Cek keamanan token Solana sebelum swap — bahasa sederhana, data onchain nyata.",
+    heroTitle:"Mau beli token Solana? Cek dulu 10 detik.",
+    heroSub:"Tempel alamat tokennya. Kami periksa likuiditas, umur pool, tekanan jual, dan rasio valuasi — lalu jelaskan risikonya dengan bahasa manusia.",
+    go:"Cek Token", checking:"Memeriksa…", tryLabel:"Coba:",
+    keySummary:"Punya CoinGecko API key? (opsional — data jadi lebih kaya)",
+    keyNote:"Tanpa key, CekToken memakai data publik DexScreener. Dengan key CoinGecko, data onchain CoinGecko (token info, holders, pools) menjadi sumber utama.",
+    scoreLeft:"Skor keamanan", reasonsTitle:"Kenapa skornya begitu?",
+    price:"Harga", liquidity:"Likuiditas total", fdv:"FDV (valuasi penuh)", volume:"Volume 24 jam",
+    poolAge:"Umur pool tertua", txns:"Transaksi 24 jam", holders:"Holder", change24:"Perubahan 24 jam",
+    buys:"beli", sells:"jual", days:"hari", hours:"jam", unknown:"tidak diketahui",
+    liqNote:"Uang yang tersedia untuk jual-beli. Makin besar, makin kecil slippage.",
+    fdvNote:"Nilai semua token bila beredar semua. Bandingkan dengan likuiditas.",
+    volNote:"Nilai transaksi sehari. Volume sehat = pasar aktif.",
+    ageNote:"Pool baru = risiko lebih tinggi (rug pull sering di awal).",
+    txnNote:"Bandingkan beli vs jual. Jual jauh lebih banyak = tekanan turun.",
+    holderNote:"Jumlah dompet pemegang token (dari CoinGecko bila tersedia).",
+    priceNote:"Harga token saat ini dalam USD.",
+    changeNote:"Naik/turun harga dalam 24 jam terakhir.",
+    verdictOk:"🟢 Relatif aman untuk ukuran token Solana. Likuiditas dan aktivitasnya sehat. Tetap DYOR — tidak ada token yang bebas risiko.",
+    verdictWarn:"🟡 Hati-hati. Ada beberapa tanda risiko. Baca alasannya di bawah sebelum memutuskan, dan pertimbangkan nominal kecil.",
+    verdictBad:"🔴 Berisiko tinggi. Beberapa indikator berbahaya terdeteksi. Sebaiknya hindari, atau pahami betul risikonya sebelum masuk.",
+    rLiqGood:"Likuiditas besar — jual-beli cenderung lancar tanpa slippage besar.",
+    rLiqMid:"Likuiditas menengah — transaksi besar bisa menggerakkan harga.",
+    rLiqBad:"Likuiditas kecil — mudah dimanipulasi dan sulit keluar saat panik.",
+    rAgeGood:"Pool sudah berumur lama — proyek melewati fase paling rawan rug pull.",
+    rAgeMid:"Pool masih muda — proyek belum teruji waktu.",
+    rAgeBad:"Pool sangat baru (di bawah seminggu) — fase paling rawan rug pull dan dump dev.",
+    rSellBad:"Tekanan jual 24 jam jauh melebihi pembelian — banyak yang keluar.",
+    rSellOk:"Arus beli dan jual 24 jam relatif seimbang.",
+    rFdvBad:"FDV jauh lebih besar dari likuiditas — valuasi rapuh, sedikit penjualan bisa menjatuhkan harga.",
+    rFdvOk:"Rasio FDV terhadap likuiditas masih wajar.",
+    rVolBad:"Volume 24 jam sangat rendah dibanding likuiditas — pasar sepi, harga mudah dimainkan.",
+    rVolOk:"Volume 24 jam aktif dibanding likuiditasnya.",
+    rHoldersBad:"Holder masih sedikit — konsentrasi di sedikit dompet berisiko.",
+    rHoldersOk:"Basis holder cukup luas.",
+    errInvalid:"Alamat tidak valid. Alamat token Solana adalah base58 32–44 karakter.",
+    errNotFound:"Token tidak ditemukan di pool Solana mana pun. Periksa lagi alamatnya — bisa jadi token palsu atau belum ada likuiditas.",
+    errFetch:"Gagal mengambil data. Coba lagi sebentar lagi.",
+    swapJupiter:"Swap di Jupiter", viewSolscan:"Lihat di Solscan", viewDex:"Lihat di DexScreener", viewCg:"Lihat di CoinGecko",
+    srcCg:"Sumber data utama: CoinGecko Onchain API (network: solana). Pelengkap: DexScreener.",
+    srcDex:"Sumber data: DexScreener (publik). Tambahkan CoinGecko API key untuk data onchain CoinGecko.",
+    disclaimer:"CekToken adalah alat bantu riset, bukan nasihat keuangan. Skor dihitung dari aturan terbuka di kode sumber (likuiditas, umur pool, volume, tekanan jual, rasio FDV/likuiditas). Selalu verifikasi sendiri sebelum transaksi. Data: CoinGecko Onchain API & DexScreener. Dibangun untuk Long Tail Hackathon (CoinGecko × Superteam) di Solana."
+  },
+  en: {
+    tagline:"Check a Solana token's safety before you swap — plain language, real onchain data.",
+    heroTitle:"About to buy a Solana token? Check it in 10 seconds.",
+    heroSub:"Paste the token address. We inspect liquidity, pool age, sell pressure and valuation ratios — then explain the risk in human words.",
+    go:"Check Token", checking:"Checking…", tryLabel:"Try:",
+    keySummary:"Have a CoinGecko API key? (optional — richer data)",
+    keyNote:"Without a key, CekToken uses public DexScreener data. With a CoinGecko key, CoinGecko onchain data (token info, holders, pools) becomes the primary source.",
+    scoreLeft:"Safety score", reasonsTitle:"Why this score?",
+    price:"Price", liquidity:"Total liquidity", fdv:"FDV (fully diluted value)", volume:"24h volume",
+    poolAge:"Oldest pool age", txns:"24h transactions", holders:"Holders", change24:"24h change",
+    buys:"buys", sells:"sells", days:"days", hours:"hours", unknown:"unknown",
+    liqNote:"Money available for trading. Bigger = less slippage.",
+    fdvNote:"Value if all tokens circulated. Compare with liquidity.",
+    volNote:"Value traded in a day. Healthy volume = active market.",
+    ageNote:"New pools are riskier (rug pulls cluster early).",
+    txnNote:"Compare buys vs sells. Far more sells = downward pressure.",
+    holderNote:"Wallets holding the token (from CoinGecko when available).",
+    priceNote:"Current token price in USD.",
+    changeNote:"Price movement over the last 24 hours.",
+    verdictOk:"🟢 Relatively safe for a Solana token. Liquidity and activity look healthy. Still DYOR — no token is risk-free.",
+    verdictWarn:"🟡 Caution. Some risk signs are present. Read the reasons below before deciding, and consider a small size.",
+    verdictBad:"🔴 High risk. Several danger indicators detected. Best avoided, or fully understand the risk before entering.",
+    rLiqGood:"Large liquidity — trading should be smooth without big slippage.",
+    rLiqMid:"Mid-sized liquidity — large trades can move the price.",
+    rLiqBad:"Small liquidity — easy to manipulate and hard to exit in a panic.",
+    rAgeGood:"The pool is old — the project survived the riskiest rug-pull phase.",
+    rAgeMid:"The pool is still young — the project is not yet time-tested.",
+    rAgeBad:"The pool is brand new (under a week) — the riskiest phase for rug pulls and dev dumps.",
+    rSellBad:"24h sell pressure far exceeds buying — many holders are exiting.",
+    rSellOk:"24h buy and sell flow is fairly balanced.",
+    rFdvBad:"FDV is far larger than liquidity — fragile valuation; small selling can crash the price.",
+    rFdvOk:"FDV-to-liquidity ratio looks reasonable.",
+    rVolBad:"24h volume is very low versus liquidity — a quiet market where price is easy to push around.",
+    rVolOk:"24h volume is active relative to liquidity.",
+    rHoldersBad:"Few holders — concentration in a handful of wallets is risky.",
+    rHoldersOk:"A reasonably broad holder base.",
+    errInvalid:"Invalid address. A Solana token address is 32–44 base58 characters.",
+    errNotFound:"Token not found in any Solana pool. Double-check the address — it may be fake or have no liquidity yet.",
+    errFetch:"Failed to fetch data. Please try again shortly.",
+    swapJupiter:"Swap on Jupiter", viewSolscan:"View on Solscan", viewDex:"View on DexScreener", viewCg:"View on CoinGecko",
+    srcCg:"Primary data source: CoinGecko Onchain API (network: solana). Complement: DexScreener.",
+    srcDex:"Data source: DexScreener (public). Add a CoinGecko API key for CoinGecko onchain data.",
+    disclaimer:"CekToken is a research aid, not financial advice. The score uses open rules in the source code (liquidity, pool age, volume, sell pressure, FDV/liquidity ratio). Always verify yourself before transacting. Data: CoinGecko Onchain API & DexScreener. Built for the Long Tail Hackathon (CoinGecko × Superteam) on Solana."
+  }
+};
+let lang = "id";
+const t = () => I18N[lang];
+const $ = id => document.getElementById(id);
+const fmtUSD = n => n==null||isNaN(n) ? "—" : (n>=1e9? "$"+(n/1e9).toFixed(2)+"B" : n>=1e6? "$"+(n/1e6).toFixed(2)+"M" : n>=1e3? "$"+(n/1e3).toFixed(1)+"K" : "$"+n.toFixed(2));
+const fmtPrice = n => n==null||isNaN(n)? "—" : (n>=1? "$"+n.toFixed(4) : "$"+n.toPrecision(3));
+const fmtNum = n => n==null||isNaN(n)? "—" : Math.round(n).toLocaleString(lang==="id"?"id-ID":"en-US");
+const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+function applyLang(){
+  const L=t();
+  document.documentElement.lang=lang;
+  $("tagline").textContent=L.tagline; $("heroTitle").textContent=L.heroTitle; $("heroSub").textContent=L.heroSub;
+  $("goBtn").textContent=L.go; $("tryLabel").textContent=L.tryLabel;
+  $("keySummary").textContent=L.keySummary; $("keyNote").textContent=L.keyNote;
+  $("scoreLeft").textContent=L.scoreLeft; $("reasonsTitle").textContent=L.reasonsTitle;
+  $("disclaimer").textContent=L.disclaimer; $("langBtn").textContent = lang==="id" ? "EN" : "ID";
+}
+$("langBtn").onclick=()=>{ lang = lang==="id"?"en":"id"; applyLang(); if(lastData) render(lastData); };
+applyLang();
+
+async function fetchDex(addr){
+  const r = await fetch("https://api.dexscreener.com/latest/dex/tokens/"+addr);
+  if(!r.ok) throw new Error("dex "+r.status);
+  const j = await r.json();
+  const pairs = (j.pairs||[]).filter(p=>p.chainId==="solana" && p.baseToken && p.baseToken.address===addr);
+  if(!pairs.length) return null;
+  pairs.sort((a,b)=>((b.liquidity?.usd||0)-(a.liquidity?.usd||0)));
+  const top=pairs[0];
+  const liquidity = pairs.reduce((s,p)=>s+(p.liquidity?.usd||0),0);
+  const volume24 = pairs.reduce((s,p)=>s+(p.volume?.h24||0),0);
+  const buys24 = pairs.reduce((s,p)=>s+(p.txns?.h24?.buys||0),0);
+  const sells24 = pairs.reduce((s,p)=>s+(p.txns?.h24?.sells||0),0);
+  const oldest = Math.min(...pairs.map(p=>p.pairCreatedAt||Date.now()));
+  return {
+    name: top.baseToken.name, symbol: top.baseToken.symbol,
+    image: top.info?.imageUrl || "",
+    price: parseFloat(top.priceUsd), liquidity, volume24, buys24, sells24,
+    fdv: top.fdv||top.marketCap||null, change24: top.priceChange?.h24 ?? null,
+    poolAgeDays: (Date.now()-oldest)/86400000, holders: null,
+    dexUrl: top.url
+  };
+}
+
+async function fetchCoinGecko(addr, key){
+  // CoinGecko Onchain API — Solana network id: "solana"
+  const headers = { "accept":"application/json", "x-cg-demo-api-key": key };
+  const base = "https://api.coingecko.com/api/v3/onchain/networks/solana/tokens/"+addr;
+  const r = await fetch(base, {headers});
+  if(!r.ok) throw new Error("cg "+r.status);
+  const j = await r.json();
+  const a = j.data?.attributes || {};
+  let holders = null;
+  try{
+    const ri = await fetch(base+"/info", {headers});
+    if(ri.ok){ const ji = await ri.json(); holders = ji.data?.attributes?.holders?.count ?? ji.data?.attributes?.holders_count ?? null; }
+  }catch(e){}
+  return {
+    name: a.name, symbol: a.symbol, image: a.image_url || "",
+    price: parseFloat(a.price_usd), liquidity: parseFloat(a.total_reserve_in_usd),
+    volume24: parseFloat(a.volume_usd?.h24), fdv: parseFloat(a.fdv_usd),
+    change24: parseFloat(a.price_change_percentage?.h24),
+    holders, cgTokenId: j.data?.id || null
+  };
+}
+
+function scoreToken(d){
+  let score=50; const reasons=[]; const L=t();
+  // Liquidity (max +20 / min -25)
+  if(d.liquidity>=500000){ score+=20; reasons.push(L.rLiqGood); }
+  else if(d.liquidity>=50000){ score+=8; reasons.push(L.rLiqMid); }
+  else if(d.liquidity>=10000){ score-=5; reasons.push(L.rLiqMid); }
+  else { score-=25; reasons.push(L.rLiqBad); }
+  // Pool age (+15 / -20)
+  if(d.poolAgeDays!=null){
+    if(d.poolAgeDays>=180){ score+=15; reasons.push(L.rAgeGood); }
+    else if(d.poolAgeDays>=30){ score+=5; reasons.push(L.rAgeMid); }
+    else if(d.poolAgeDays>=7){ score-=5; reasons.push(L.rAgeMid); }
+    else { score-=20; reasons.push(L.rAgeBad); }
+  }
+  // Sell pressure (+5 / -15)
+  if(d.buys24!=null && d.sells24!=null && (d.buys24+d.sells24)>20){
+    const ratio = d.sells24/Math.max(1,d.buys24);
+    if(ratio>1.8){ score-=15; reasons.push(L.rSellBad); }
+    else { score+=5; reasons.push(L.rSellOk); }
+  }
+  // FDV / liquidity (+5 / -15)
+  if(d.fdv && d.liquidity){
+    const r=d.fdv/d.liquidity;
+    if(r>200){ score-=15; reasons.push(L.rFdvBad); }
+    else if(r<=50){ score+=5; reasons.push(L.rFdvOk); }
+  }
+  // Volume vs liquidity (+5 / -10)
+  if(d.volume24!=null && d.liquidity){
+    const r=d.volume24/d.liquidity;
+    if(r<0.02){ score-=10; reasons.push(L.rVolBad); }
+    else { score+=5; reasons.push(L.rVolOk); }
+  }
+  // Holders (+5 / -10)
+  if(d.holders!=null){
+    if(d.holders<200){ score-=10; reasons.push(L.rHoldersBad); }
+    else if(d.holders>=2000){ score+=5; reasons.push(L.rHoldersOk); }
+  }
+  score=Math.max(0,Math.min(100,Math.round(score)));
+  return {score, reasons};
+}
+
+let lastData=null;
+function render(d){
+  lastData=d; const L=t();
+  $("result").classList.remove("hidden"); $("errorBox").classList.add("hidden");
+  $("tokImg").src=d.image||""; $("tokImg").style.visibility=d.image?"visible":"hidden";
+  $("tokName").textContent=d.name||"—"; $("tokSym").textContent=d.symbol?("$"+d.symbol):"";
+  $("tokAddr").textContent=d.addr;
+  const {score,reasons}=scoreToken(d);
+  const v=$("verdict");
+  if(score>=65){ v.className="verdict ok"; v.textContent=L.verdictOk; }
+  else if(score>=40){ v.className="verdict warn"; v.textContent=L.verdictWarn; }
+  else { v.className="verdict bad"; v.textContent=L.verdictBad; }
+  const fill=$("scoreFill"); fill.style.width=score+"%";
+  fill.style.background = score>=65? "var(--ok)" : score>=40? "var(--warn)" : "var(--bad)";
+  $("scoreVal").textContent=score+" / 100";
+  const ageTxt = d.poolAgeDays==null? L.unknown : d.poolAgeDays>=1? Math.floor(d.poolAgeDays)+" "+L.days : Math.max(1,Math.round(d.poolAgeDays*24))+" "+L.hours;
+  const metrics=[
+    [L.price, fmtPrice(d.price), L.priceNote],
+    [L.liquidity, fmtUSD(d.liquidity), L.liqNote],
+    [L.fdv, fmtUSD(d.fdv), L.fdvNote],
+    [L.volume, fmtUSD(d.volume24), L.volNote],
+    [L.poolAge, ageTxt, L.ageNote],
+    [L.txns, (d.buys24!=null? fmtNum(d.buys24)+" "+L.buys+" · "+fmtNum(d.sells24)+" "+L.sells : "—"), L.txnNote],
+    [L.change24, d.change24==null? "—" : (d.change24>=0?"+":"")+Number(d.change24).toFixed(2)+"%", L.changeNote],
+    [L.holders, d.holders==null? "—" : fmtNum(d.holders), L.holderNote]
+  ];
+  $("metrics").innerHTML=metrics.map(m=>`<div class="metric"><div class="k">${m[0]}</div><div class="v">${m[1]}</div><div class="n">${m[2]}</div></div>`).join("");
+  $("reasons").innerHTML=reasons.map(r=>`<li>${r}</li>`).join("");
+  $("links").innerHTML=
+    `<a class="primary" target="_blank" rel="noopener" href="https://jup.ag/swap/SOL-${d.addr}">${L.swapJupiter}</a>`+
+    `<a target="_blank" rel="noopener" href="https://solscan.io/token/${d.addr}">${L.viewSolscan}</a>`+
+    (d.dexUrl? `<a target="_blank" rel="noopener" href="${d.dexUrl}">${L.viewDex}</a>`:"")+
+    `<a target="_blank" rel="noopener" href="https://www.coingecko.com/en/coins/solana/contract/${d.addr}">${L.viewCg}</a>`;
+  $("srcLine").textContent = d.usedCg? L.srcCg : L.srcDex;
+}
+
+async function check(addr){
+  const L=t();
+  addr=(addr||"").trim();
+  $("errorBox").classList.add("hidden");
+  if(!BASE58.test(addr)){ showErr(L.errInvalid); return; }
+  const btn=$("goBtn"); btn.disabled=true; btn.textContent=L.checking;
+  try{
+    const key=$("cgKey").value.trim();
+    let dex=null, cg=null;
+    try{ dex=await fetchDex(addr); }catch(e){}
+    if(key){ try{ cg=await fetchCoinGecko(addr,key); }catch(e){} }
+    if(!dex && !cg){ showErr(L.errNotFound); return; }
+    const d={ addr, usedCg: !!cg };
+    // CoinGecko is primary when available; DexScreener fills pool-age/txn gaps.
+    const pick=(k)=> (cg && cg[k]!=null && cg[k]!=="") ? cg[k] : (dex? dex[k] : null);
+    d.name=pick("name"); d.symbol=pick("symbol"); d.image=pick("image");
+    d.price=pick("price"); d.liquidity=pick("liquidity"); d.fdv=pick("fdv");
+    d.volume24=pick("volume24"); d.change24=pick("change24");
+    d.holders = cg? cg.holders : null;
+    d.poolAgeDays = dex? dex.poolAgeDays : null;
+    d.buys24 = dex? dex.buys24 : null; d.sells24 = dex? dex.sells24 : null;
+    d.dexUrl = dex? dex.dexUrl : null;
+    render(d);
+  }catch(e){ showErr(L.errFetch); }
+  finally{ btn.disabled=false; btn.textContent=t().go; }
+}
+function showErr(msg){ const b=$("errorBox"); b.textContent=msg; b.classList.remove("hidden"); $("result").classList.add("hidden"); }
+
+$("goBtn").onclick=()=>check($("addrInput").value);
+$("addrInput").addEventListener("keydown",e=>{ if(e.key==="Enter") check($("addrInput").value); });
+document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{ $("addrInput").value=c.dataset.addr; check(c.dataset.addr); });
+const q=new URLSearchParams(location.search).get("token");
+if(q){ $("addrInput").value=q; check(q); }
+</script>
+</body>
+</html>
