@@ -30,7 +30,7 @@ CoinGecko Onchain API is the **primary data source** when a key is provided (the
 - `GET /api/v3/onchain/networks/solana/tokens/{address}` — token name, symbol, image, price (USD), total reserve/liquidity (USD), 24h volume, FDV, 24h price change
 - `GET /api/v3/onchain/networks/solana/tokens/{address}/info` — holder count and token info
 
-Header: `x-cg-demo-api-key`. Solana's network ID is `solana`, per the CoinGecko onchain docs.
+Headers: Analyst/Pro keys are sent as `x-cg-pro-api-key` to `pro-api.coingecko.com`; Demo keys as `x-cg-demo-api-key` to `api.coingecko.com` — the app tries Pro first and falls back to Demo on an auth error, so either key type works. Solana's network ID is `solana`, per the CoinGecko onchain docs.
 
 Without a key, the app falls back to the public DexScreener API so the demo always works; DexScreener also fills pool-age and buy/sell transaction counts that complement CoinGecko. CoinGecko data is attributed in the UI footer and source line, following the CoinGecko attribution guide.
 

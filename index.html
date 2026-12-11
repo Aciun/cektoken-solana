@@ -246,25 +246,37 @@ async function fetchDex(addr){
 }
 
 async function fetchCoinGecko(addr, key){
-  // CoinGecko Onchain API — Solana network id: "solana"
-  const headers = { "accept":"application/json", "x-cg-demo-api-key": key };
-  const base = "https://api.coingecko.com/api/v3/onchain/networks/solana/tokens/"+addr;
-  const r = await fetch(base, {headers});
-  if(!r.ok) throw new Error("cg "+r.status);
-  const j = await r.json();
-  const a = j.data?.attributes || {};
-  let holders = null;
-  try{
-    const ri = await fetch(base+"/info", {headers});
-    if(ri.ok){ const ji = await ri.json(); holders = ji.data?.attributes?.holders?.count ?? ji.data?.attributes?.holders_count ?? null; }
-  }catch(e){}
-  return {
-    name: a.name, symbol: a.symbol, image: a.image_url || "",
-    price: parseFloat(a.price_usd), liquidity: parseFloat(a.total_reserve_in_usd),
-    volume24: parseFloat(a.volume_usd?.h24), fdv: parseFloat(a.fdv_usd),
-    change24: parseFloat(a.price_change_percentage?.h24),
-    holders, cgTokenId: j.data?.id || null
-  };
+  // CoinGecko Onchain API — Solana network id: "solana".
+  // Analyst/Pro keys use pro-api.coingecko.com + x-cg-pro-api-key;
+  // Demo keys use api.coingecko.com + x-cg-demo-api-key. Try Pro first,
+  // fall back to Demo on auth failure so either key type works.
+  const routes = [
+    { base:"https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/"+addr, headers:{ "accept":"application/json", "x-cg-pro-api-key": key } },
+    { base:"https://api.coingecko.com/api/v3/onchain/networks/solana/tokens/"+addr, headers:{ "accept":"application/json", "x-cg-demo-api-key": key } }
+  ];
+  let lastErr = null;
+  for(const route of routes){
+    try{
+      const r = await fetch(route.base, {headers: route.headers});
+      if(r.status===401 || r.status===403){ lastErr = new Error("cg "+r.status); continue; }
+      if(!r.ok) throw new Error("cg "+r.status);
+      const j = await r.json();
+      const a = j.data?.attributes || {};
+      let holders = null;
+      try{
+        const ri = await fetch(route.base+"/info", {headers: route.headers});
+        if(ri.ok){ const ji = await ri.json(); holders = ji.data?.attributes?.holders?.count ?? ji.data?.attributes?.holders_count ?? null; }
+      }catch(e){}
+      return {
+        name: a.name, symbol: a.symbol, image: a.image_url || "",
+        price: parseFloat(a.price_usd), liquidity: parseFloat(a.total_reserve_in_usd),
+        volume24: parseFloat(a.volume_usd?.h24), fdv: parseFloat(a.fdv_usd),
+        change24: parseFloat(a.price_change_percentage?.h24),
+        holders, cgTokenId: j.data?.id || null
+      };
+    }catch(e){ lastErr = e; }
+  }
+  throw lastErr || new Error("cg failed");
 }
 
 function scoreToken(d){
